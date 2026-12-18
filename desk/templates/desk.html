@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="shell">
+<aside id="sidebar">
+<a class="brand" href="/"><img src="/static/mark.svg" alt="">Practice Desk</a>
+<div class="practice"><i data-icon="building"></i>{{user.practice}}</div>
+<div class="navtitle">Client workspace</div>
+<div class="selectwrap"><select id="client" aria-label="Client workspace">
+{% if not client %}<option value="">Select client</option>{% endif %}
+{% for cl in clients %}<option value="{{cl.id}}" {{'selected' if client and cl.id==client.id else ''}}>{{cl.name}}</option>{% endfor %}
+</select><i data-icon="down"></i></div>
+{% if user.role=='admin' %}<button id="newClient" class="new"><i data-icon="plus"></i>Add client</button>{% endif %}
+<nav>
+{% if client %}
+<a href="/c/{{client.id}}" class="{{ 'active' if page=='chat' }}"><i data-icon="chat"></i>Ask documents</a>
+<a href="/c/{{client.id}}/documents" class="{{ 'active' if page in ['documents','view'] }}"><i data-icon="files"></i>Documents <small id="count"></small></a>
+{% endif %}
+{% if user.role=='admin' %}<a href="/people" class="{{ 'active' if page=='people' }}"><i data-icon="users"></i>Team &amp; access</a>{% endif %}
+</nav>
+{% if page=='chat' %}<div class="navtitle row">Recent chats<button id="newchat" title="New chat" aria-label="New chat"><i data-icon="plus"></i></button></div><div id="threads"></div>{% endif %}
+<div class="account"><span class="avatar">{{user.email[0]|upper}}</span><div><strong>{{user.email}}</strong><small>{{user.role|capitalize}}</small></div><button id="logout" title="Sign out" aria-label="Sign out"><i data-icon="logout"></i></button></div>
+</aside>
+<main class="main">
+<header><button class="mobile" id="menu" aria-label="Toggle menu"><i data-icon="menu"></i></button>
+{% if client %}<div class="crumb"><b>{{client.name}}</b><span>/</span>{{ 'Ask documents' if page=='chat' else 'Documents' if page=='documents' else 'Inspect' }}</div>
+{% if page=='view' %}<a class="btn" href="/c/{{client.id}}/documents">Back to files</a>
+{% else %}<button class="primary upload"><i data-icon="upload"></i>Upload files</button>{% endif %}
+{% else %}<div class="crumb"><b>{{user.practice}}</b><span>/</span>Team &amp; access</div>{% endif %}</header>
+{% if page=='chat' %}
+<div class="chatlayout">
+<section class="chat">
+<div id="stream" aria-live="polite">
+<div class="starter"><img src="/static/evidence.svg" alt=""><h1>Ask your documents</h1>
+<p id="hint">Checking your workspace…</p>
+<div id="suggestions" hidden>
+{% for icon,q in [('receipt','What are the reported invoice totals?'),('users','Who are our suppliers?'),('search','Which GSTINs are listed?')] %}
+<button class="suggest"><i data-icon="{{icon}}"></i>{{q}}<i data-icon="diagonal"></i></button>
+{% endfor %}</div>
+<button class="primary upload" hidden id="first"><i data-icon="upload"></i>Upload documents</button>
+</div>
+</div>
+<div class="compose"><form id="ask"><textarea name="query" aria-label="Your question" maxlength="500" rows="2" placeholder="Ask a question about these documents…" required></textarea>
+<div class="row"><div class="scope"><i data-icon="files"></i><select id="scope" aria-label="Search scope"><option value="">All ready documents</option></select></div>
+<button class="primary send" title="Send question" aria-label="Send question" disabled><i data-icon="up"></i></button></div></form>
+<small id="coverage"></small></div>
+</section>
+<aside class="rail"><div class="row"><h3>Workspace files</h3><a class="link" href="/c/{{ client.id }}/documents">View all</a></div><div id="docs"></div>
+<button class="drop upload"><i data-icon="upload"></i>Drop files or <b>browse</b><small>PDF, PNG or JPG · Up to 24 MiB each</small></button></aside>
+</div>
+{% elif page=='documents' %}
+<section class="space"><div class="row wrap"><div><h1>Documents</h1><p id="coverage">Checking files…</p></div><input type="search" placeholder="Filter by file name" aria-label="Filter documents" id="filter"></div>
+<div class="panel" id="docs"></div></section>
+{% elif page=='people' %}
+<section class="space"><div class="row wrap"><h1>Team &amp; access</h1>{% if user.role=='admin' %}<button class="primary" id="addPerson"><i data-icon="plus"></i>Add member</button>{% endif %}</div>
+{% if user.role=='admin' %}
+<p>Admins see every client. Accountants see assigned clients. Client accounts can upload and ask questions in one workspace.</p>
+{% if not clients %}<button class="btn" id="firstClient">Create your first client</button>{% endif %}
+<div id="roster" class="panel"></div>
+{% else %}<p>No workspaces assigned. Ask your practice admin for access.</p>{% endif %}</section>
+{% else %}
+<div class="viewer"><section class="paper"><div class="row"><button class="btn" id="prev" aria-label="Previous page">←</button><select id="pagenum" aria-label="Page"></select><button class="btn" id="next" aria-label="Next page">→</button><button class="btn" id="zoom">Zoom in</button></div>
+<div id="canvas"><div id="sheet"><img id="preview" alt="Original page"><svg id="highlight" viewBox="0 0 1 1" preserveAspectRatio="none"><rect/></svg></div></div></section>
+<section class="inspect"><h3 id="filename">Loading…</h3>
+<div class="downloads"><a href="/api/c/{{client.id}}/d/{{did}}/json?download=true" class="link">Download JSON</a> · <a href="/api/c/{{client.id}}/d/{{did}}/original" class="link">Original file</a></div>
+<div class="tabs"><button data-tab="summary">Overview</button><button data-tab="tables">Tables</button><button data-tab="text">Text</button><button data-tab="review">Review</button></div>
+<div id="results"></div>
+</section></div>
+{% endif %}</main></div>
+<dialog id="dialog"><div class="row"><h2 id="dialogTitle"></h2><button id="close" aria-label="Close"><i data-icon="close"></i></button></div><div id="content"></div></dialog>
+{% endblock %}

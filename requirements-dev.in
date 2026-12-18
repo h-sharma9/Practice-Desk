@@ -1,0 +1,5 @@
+-r requirements.in
+httpx2
+pytest
+playwright
+ruff

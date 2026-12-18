@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+jinja2
+python-multipart
+pymupdf>=1.26,<2
+pillow
+numpy
+rapidocr-onnxruntime==1.4.4
+onnxruntime==1.23.2

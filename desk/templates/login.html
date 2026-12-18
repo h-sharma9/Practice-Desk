@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block content %}
+<main class="login">
+<section class="welcome">
+<div class="brand"><img src="/static/mark.svg" alt="">Practice Desk</div>
+<div class="intro"><img src="/static/evidence.svg" alt="">
+<h1>Every answer,<br>backed by <em>evidence.</em></h1>
+<p>Review documents, check totals and trace answers to the original page. All in one private workspace.</p></div>
+<small><i data-icon="lock"></i> Local document processing</small>
+</section>
+<section class="signin">
+<form id="login">
+<div class="mobile brand"><img src="/static/mark.svg" alt="">Practice Desk</div>
+<span class="eyebrow">Practice Desk</span>
+<h1 id="greeting">Welcome back</h1>
+<p id="subhead">Sign in to your practice workspace.</p>
+<label hidden id="firmLabel">Practice name<input name="firm" disabled placeholder="Your firm or practice" maxlength="80"></label>
+<label>Email address<input type="email" name="email" autocomplete="username" required placeholder="you@practice.com"></label>
+<label>Password<span class="pass"><input type="password" name="password" autocomplete="current-password" required minlength="10" maxlength="256" placeholder="Enter your password"><button type="button" id="reveal" title="Show password" aria-label="Show password"><i data-icon="eye"></i></button></span></label>
+<div role="alert" id="error"></div>
+<button class="primary wide" id="submit">Sign in <i data-icon="right"></i></button>
+<div class="switch"><span>New to Practice Desk?</span> <button class="link" type="button" id="signup">Create a practice</button></div>
+</form></section>
+</main>
+{% endblock %}

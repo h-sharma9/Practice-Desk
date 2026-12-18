@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf" content="{{ csrf }}">
+<title>{% if client %}{{client.name}} · {% endif %}Practice Desk</title>
+<link rel="icon" href="/static/mark.svg"><link rel="stylesheet" href="/static/style.css">
+<script src="/static/ui.js" defer></script>
+</head>
+<body data-page="{{ page|default('login') }}" data-client="{{ client.id if client else '' }}" data-role="{{ user.role if user else '' }}" data-doc="{{did|default('')}}">
+{% block content %}{% endblock %}
+<div id="toast" role="status" hidden></div>
+</body></html>

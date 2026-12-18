@@ -7,10 +7,7 @@ WORKDIR /app
 # The .dockerignore allowlist keeps private runtime data and tests out of the context.
 COPY . .
 # One installation layer keeps the build usable on small VFS-based builders.
-# A proxied builder can mount its CA bundle without adding it to the image.
-RUN --mount=type=secret,id=build_ca \
-    if [ -f /run/secrets/build_ca ]; then export PIP_CERT=/run/secrets/build_ca; fi \
-    && apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get install -y --no-install-recommends \
         tesseract-ocr tesseract-ocr-eng tesseract-ocr-osd libgl1 libglib2.0-0 libgomp1 tini \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 desk && useradd --uid 10001 --gid desk --no-create-home --home-dir /data/desk --shell /usr/sbin/nologin desk \

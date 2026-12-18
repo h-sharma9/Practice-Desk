@@ -16,7 +16,7 @@ docker compose ps
 curl --fail http://127.0.0.1:3000/healthz
 ```
 
-Once healthy, open [Practice Desk](http://127.0.0.1:3000), choose **Create a practice** and add a client. Local Compose binds to loopback, permits local HTTP cookies and mounts the named `desk-data` volume at `/data`. Stop with `docker compose down` and preserve the volume. The image excludes fixtures, credentials, tests and Git history. The build needs trusted access to Debian packages and PyPI. The checked-in Dockerfile has no custom CA secret mount. See the [evaluation](docs/EVALUATION.md) for the local proxy caveat.
+Once healthy, open [Practice Desk](https://practice-desk-production-81785a5f.up.railway.app/), choose **Create a practice** and add a client. Local Compose binds to loopback, permits local HTTP cookies and mounts the named `desk-data` volume at `/data`. Stop with `docker compose down` and preserve the volume. The image excludes fixtures, credentials, tests and Git history. The build needs trusted access to Debian packages and PyPI. The checked-in Dockerfile has no custom CA secret mount. See the [evaluation](docs/EVALUATION.md) for the local proxy caveat.
 
 ### Python on Linux
 

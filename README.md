@@ -12,7 +12,7 @@ docker compose ps
 curl --fail http://127.0.0.1:3000/healthz
 ```
 
-Open http://127.0.0.1:3000 and choose **Create a practice**. This local Compose file binds to loopback with HTTP cookies. It creates a named volume for the database and files. Stop with `docker compose down` and keep the volume to preserve accounts and documents. The image excludes local inputs, passwords, databases, tests and Git history. Use a BuildKit-compatible builder. A proxy with a private CA can provide a trust bundle at build time using `--secret id=build_ca,src=/path/to/bundle.pem`.
+Open https://practice-desk-production-81785a5f.up.railway.app/ and choose **Create a practice**. This local Compose file binds to loopback with HTTP cookies. It creates a named volume for the database and files. Stop with `docker compose down` and keep the volume to preserve accounts and documents. The image excludes local inputs, passwords, databases, tests and Git history. Use a BuildKit-compatible builder. A proxy with a private CA can provide a trust bundle at build time using `--secret id=build_ca,src=/path/to/bundle.pem`.
 
 ## Hosted demo on Railway
 

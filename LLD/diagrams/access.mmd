@@ -1,0 +1,16 @@
+---
+config: {"theme": "base", "themeVariables": {"fontFamily": "Times New Roman", "fontSize": "19px", "primaryColor": "#edf2f4", "primaryTextColor": "#000000", "primaryBorderColor": "#485960", "lineColor": "#495961", "secondaryColor": "#f8f9f9", "tertiaryColor": "#ffffff", "textColor": "#000000", "edgeLabelBackground": "#ffffff", "actorBkg": "#edf2f4", "actorBorder": "#485960", "actorTextColor": "#000000", "signalColor": "#000000", "signalTextColor": "#000000", "labelTextColor": "#000000", "loopTextColor": "#000000", "labelBoxBkgColor": "#f2f4f5", "noteBkgColor": "#f2f4f5", "noteTextColor": "#000000", "attributeBackgroundColorEven": "#ffffff", "attributeBackgroundColorOdd": "#f3f5f6"}, "flowchart": {"curve": "linear", "nodeSpacing": 32, "rankSpacing": 40, "htmlLabels": true}, "sequence": {"actorFontFamily": "Times New Roman", "messageFontFamily": "Times New Roman", "noteFontFamily": "Times New Roman", "actorFontSize": 19, "messageFontSize": 18, "width": 150, "height": 45, "actorMargin": 46, "mirrorActors": false, "diagramMarginX": 20, "diagramMarginY": 15}, "er": {"fontSize": 18, "entityPadding": 10}}
+---
+flowchart TB
+    A["Workspace API request"] --> B{"Live session and<br/>unexpired practice?"}
+    B -->|No| U["401 Sign in"]
+    B -->|Yes| C{"Read or valid<br/>write CSRF?"}
+    C -->|No| V["403 Refresh"]
+    C -->|Yes| D{"Same firm AND<br/>(admin or grant)?"}
+    D -->|No| Z["404 Unavailable"]
+    D -->|Yes| E{"Route allows role?<br/>Resource in scope and state?"}
+    E -->|No| Z
+    E -->|Yes| F["Return resource or compute answer"]
+    F -->|Answer path only| G["Reauthorise in write transaction"]
+    G -->|Version or epoch changed| H["409 Ask again"]
+    G -->|Still allowed and unchanged| J["Store scoped message and return"]

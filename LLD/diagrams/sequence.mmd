@@ -1,0 +1,36 @@
+---
+config: {"theme": "base", "themeVariables": {"fontFamily": "Times New Roman", "fontSize": "19px", "primaryColor": "#edf2f4", "primaryTextColor": "#000000", "primaryBorderColor": "#485960", "lineColor": "#495961", "secondaryColor": "#f8f9f9", "tertiaryColor": "#ffffff", "textColor": "#000000", "edgeLabelBackground": "#ffffff", "actorBkg": "#edf2f4", "actorBorder": "#485960", "actorTextColor": "#000000", "signalColor": "#000000", "signalTextColor": "#000000", "labelTextColor": "#000000", "loopTextColor": "#000000", "labelBoxBkgColor": "#f2f4f5", "noteBkgColor": "#f2f4f5", "noteTextColor": "#000000", "attributeBackgroundColorEven": "#ffffff", "attributeBackgroundColorOdd": "#f3f5f6"}, "flowchart": {"curve": "linear", "nodeSpacing": 32, "rankSpacing": 40, "htmlLabels": true}, "sequence": {"actorFontFamily": "Times New Roman", "messageFontFamily": "Times New Roman", "noteFontFamily": "Times New Roman", "actorFontSize": 19, "messageFontSize": 18, "width": 150, "height": 45, "actorMargin": 46, "mirrorActors": false, "diagramMarginX": 20, "diagramMarginY": 15}, "er": {"fontSize": 18, "entityPadding": 10}}
+---
+sequenceDiagram
+    participant B as Browser
+    participant A as FastAPI
+    participant D as SQLite + FTS5
+    participant F as Private files
+    participant W as Worker
+    B->>A: POST upload with CSRF
+    A->>D: Check session, grants and digest
+    alt Bytes already stored here
+        A-->>B: 202 existing ID, duplicate true
+    else New file within limits
+        A->>F: Write and fsync original
+        A->>D: Insert Queued job and commit
+        A-->>B: 202 stable document ID
+        W->>D: Claim eligible job with lease
+        W->>F: Read original and stage page images
+        B->>A: Ask during processing
+        A->>D: Search authorised Ready snapshot
+        A-->>B: Prior evidence or no answer
+        W->>D: Mark indexing and verify lease
+        W->>D: Commit passages, facts, pointer, Ready and version
+    end
+    B->>A: Ask again with scope and thread
+    A->>D: Check current grants, version and filter
+    opt Cache miss
+        A->>D: Retrieve ranked passages and verify anchors
+    end
+    A->>D: Recheck access and version, save answer
+    A-->>B: Cited answer and cache status
+    B->>A: Open cited page
+    A->>D: Authorise Ready document
+    A->>F: Read published rendition
+    A-->>B: JPEG page or PNG crop

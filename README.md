@@ -1,10 +1,14 @@
 # Practice Desk
 
-An accounting workspace for reviewing client documents and asking questions with page citations. Practice Desk runs a single FastAPI service and a polling worker on one Linux host. OCR and retrieval run on the same host as the application. Running locally requires no external AI account. Hosting costs depend on the provider. Package installation uses the configured package registry.
+Practice Desk helps accountants inspect client documents and ask questions with page citations. It reads selectable PDFs, scans and single images, preserves rows and printed amounts, and flags discrepancies for a person to review. A firm can create its own practice and assign people to client workspaces without changing the code.
 
-## Docker quick start
+[Reviewer walkthrough](docs/REVIEWER.md) · [Evaluation report](docs/Evaluation.pdf) · [Test evidence](docs/EVALUATION.md) · [Implementation decisions](docs/DECISIONS.md) · [HLD](HLD/README.md) · [LLD](LLD/README.md) · [API and output](LLD/API.md)
 
-With Docker Compose v2, run the following from the project root.
+## Try a local instance
+
+### Docker Compose
+
+From the project root with Docker Compose v2 installed, run
 
 ```sh
 docker compose up --build -d
@@ -12,84 +16,138 @@ docker compose ps
 curl --fail http://127.0.0.1:3000/healthz
 ```
 
-Open https://practice-desk-production-81785a5f.up.railway.app/ and choose **Create a practice**. This local Compose file binds to loopback with HTTP cookies. It creates a named volume for the database and files. Stop with `docker compose down` and keep the volume to preserve accounts and documents. The image excludes local inputs, passwords, databases, tests and Git history. Use a BuildKit-compatible builder. A proxy with a private CA can provide a trust bundle at build time using `--secret id=build_ca,src=/path/to/bundle.pem`.
+Once healthy, open [Practice Desk](http://127.0.0.1:3000), choose **Create a practice** and add a client. Local Compose binds to loopback, permits local HTTP cookies and mounts the named `desk-data` volume at `/data`. Stop with `docker compose down` and preserve the volume. The image excludes fixtures, credentials, tests and Git history. The build needs trusted access to Debian packages and PyPI. The checked-in Dockerfile has no custom CA secret mount. See the [evaluation](docs/EVALUATION.md) for the local proxy caveat.
 
-## Hosted demo on Railway
+### Python on Linux
 
-1. Connect this repository and select the branch with the root Dockerfile and `railway.toml`. Check plan allowances for CPU, memory, persistent disk and build time. Only proceed within the available budget. Use one instance with enough headroom for OCR. Start with 1 GiB RAM or more if available and monitor usage.
-2. Attach a persistent volume **at `/data`** to the service. The Railway startup check requires `RAILWAY_VOLUME_MOUNT_PATH=/data` supplied by the mounted volume. A deployment without the volume will intentionally stop. The container prepares `/data/desk`, then drops privileges to UID 10001. Keep the default command, use the provider's `PORT`, and leave `COOKIE_SECURE=1`. Do not use the local Compose configuration for public traffic.
-3. Deploy, generate an HTTPS service domain and check `/healthz`. A 200 response requires SQLite and a recent worker heartbeat in the container. Only the web listener should be public. The database, worker and originals stay on the volume.
-4. Use synthetic material only. Back up the entire volume while the service is stopped. Keep the same volume on redeploy and verify a previously uploaded page afterwards. The default container admits one OCR job at a time. `DESK_JOBS` can be 1 or 2. `DESK_LOGIN_LIMIT=60` limits authentication attempts per process per minute, with a maximum of 10 per address in that window. Add edge rate limiting, alerts and disk quotas before broad public use.
-
-## Temporary reviewer access
-
-On a trusted machine with the development dependencies, run `python tools/review.py https://YOUR-SERVICE-DOMAIN --days 30`. This creates two isolated practices with six randomly named accounts through the regular HTTPS API. It keeps passwords under `work/review-credentials-*.json` on the operator's machine. Keep that file private for reruns. Share only the needed logins in a private channel. A review practice expires 1–90 days after signup, including existing sessions. Expiry denies access and retains the data. Ordinary signup has no automatic expiry.
-
-With permission and a clean copy of the ten synthetic inputs under the fixture folders described below, add `--fixtures` to provision and verify the sample clients. Use `--check-only` with the same origin to verify an existing setup, including after a restart. The checks create review chat entries. Keep private documents, the assignment and local seed files out of the repository and image.
-
-## Start locally
-
-Use CPython 3.12 with SQLite 3.35+ and FTS5. On Debian or Ubuntu, install the Tesseract English and orientation data, OpenCV runtime libraries and Chromium for browser tests. The reference environment already has these packages.
+Use Python 3.12 with SQLite 3.35 or later and FTS5. Install the OS dependencies using your distribution's package manager. On Debian or Ubuntu with Python 3.12 and its venv module available, use
 
 ```sh
-sudo apt-get install tesseract-ocr tesseract-ocr-eng tesseract-ocr-osd libgl1 libglib2.0-0 chromium
+sudo apt-get update
+sudo apt-get install -y tesseract-ocr tesseract-ocr-eng tesseract-ocr-osd libgl1 libglib2.0-0 libgomp1 chromium
+git clone https://github.com/h-sharma9/Practice-Desk.git
+cd Practice-Desk
 python3.12 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 python run.py
 ```
 
-If using uv, `uv venv .venv --python 3.12` and `uv pip sync requirements-dev.txt` work without pip in the environment. Activate the environment before running the Python commands. For runtime alone use `requirements.txt`. Both lock files pin transitive versions. Use `python run.py` from the project root to start both services. Visit http://127.0.0.1:3000 and use Ctrl+C to stop.
+The install uses pinned development dependencies including the runtime. For the application only use `requirements.txt`. Alternatively run `uv venv .venv --python 3.12` and `uv pip sync requirements-dev.txt`, then activate the environment. Chromium is used for browser tests. `python run.py` starts both web and worker on [localhost](http://127.0.0.1:3000). Stop with Ctrl+C. Run one local method at a time on port 3000.
 
-* For an independent practice, skip the seed command and use **Create a practice** on the sign-in screen. Each email belongs to one independent firm. The firm is set by the session. Selecting a different firm requires signing out and using that firm's account.
-* For a demo with accounts and empty clients run `python -m desk.demo` in a fresh data directory. Add `--fixtures` to enqueue the documents under `inputs/UBI_SDE_Dense_Demo_Fixtures/01_*` through `03_*`. The same validation, storage, duplicate checks and worker apply as in browser uploads. Re-running the seed preserves existing accounts and grants. No documents from folder 04 are seeded. Create a separate recovery client for them.
-* The local seed writes random credentials to `data/demo-credentials.json` with mode 0600. Keep that file private. Under `accounts`, **owner** administers Alder Accounting, **staff** can switch between Juniper Transit and Meridian Venue Works, **juniper** is a restricted client and **unassigned** has no grants. **partner** administers Birch Advisory and **cedar** is its assigned accountant.
-* In **Team & access**, an admin can create a separate login and share its generated password privately. **Edit access** replaces the selected grants. A client account may have one grant at most. Accountants may have multiple grants. An empty list revokes all client access.
-* Configuration comes from environment variables. See `.env.example`. Defaults are `HOST=127.0.0.1`, `PORT=3000`, `DESK_DATA=./data` and `COOKIE_SECURE=0`. Set `COOKIE_SECURE=1` behind HTTPS. Local .env files are optional and must be loaded by the shell. Keep the data directory outside all static and shared paths.
-* To reset safely stop the server, choose a new empty data directory, then seed and restart with the same exported setting. For example, run `export DESK_DATA="$PWD/work/demo-$(date +%s)"`, `python -m desk.demo --fixtures` and `python run.py`. The original directory stays intact. To switch back, stop, restore the previous setting and restart. Back up the full directory while stopped. It contains unencrypted private originals, rendered evidence, database, accounts, session hashes, job leases, history and the seed manifest. Never commit these files.
+### Optional synthetic demo
 
-## Review a client
+With the Python environment active and the app stopped, start with an empty private data directory. The demo creates Alder Accounting with Juniper Transit and Meridian Venue Works, plus Birch Advisory with Cedar Fulfilment.
 
-Choose a client, then **Upload files**. Batch selection sends one request per file to isolate errors. Drop files anywhere on the workspace to enqueue them. Each accepted upload immediately returns a stable document ID that doubles as its job ID. The document list refreshes every 2.5 seconds. It distinguishes Queued, Processing, Ready and Failed and identifies extraction or indexing. Only Ready documents participate in search.
+```sh
+export DESK_DATA="$PWD/work/demo-$(date +%s)"
+python -m desk.demo
+python run.py
+```
 
-Open a ready file as an accountant or admin. **Overview** links fields to originals. **Tables** preserves raw cells and header order, **Text** displays the selected page, and **Review** shows warnings with crops. Select a source button to highlight a line. Use **Zoom in** for small type. **Download JSON** exports the complete result. Client users can upload, ask questions and open cited pages. Management, full extraction, original downloads and retry are limited to the appropriate staff roles.
+Use the private generated manifest `$DESK_DATA/demo-credentials.json` to sign in. Roles and the five demonstration steps are in the [reviewer guide](docs/REVIEWER.md). If the separate synthetic fixtures are available, use `python -m desk.demo --fixtures` before starting to enqueue the ten PDFs in folders 01 through 03. Repeating this command preserves existing accounts and grants. Keep folder 04 in a separate recovery workspace. To start over, stop both processes and choose another empty data directory. Keep the previous directory intact.
 
-Use **Ask documents** to search all ready files or one selected document. Each answer contains source links and expandable quotations with context. A new chat starts a separate history. The history also changes with the user, client and document filter. Questions are evaluated independently. Repeating a question may reuse a verified answer. Old messages are historical snapshots. Ask again after adding evidence.
+## How to use it
 
-For a cross-document check, ask “Show invoice totals including GST by supplier and the combined grand total.” Expand the supporting quotes to inspect each amount on its source page. The sum uses the printed final amount once per matching ready invoice. A separate calculation compares the cited subtotal and charges where available. Review any difference before relying on the printed figure. Ask “What is the combined total GST on all invoices?” to see tax alone.
+1. **Create or select a workspace.** The sidebar shows the firm and active client. An admin uses **Add client** and **Team & access** to create an accountant or client login. Share the one-time displayed password privately. **Edit access** replaces the grants. Clearing them revokes access.
+2. **Upload files.** Select a batch or drop it on the workspace. Each file returns an ID and progresses through Queued, Processing and Ready or Failed. The listing refreshes every 2.5 seconds. Staff can inspect the failed stage and retry after resolving a temporary problem.
+3. **Review a Ready file.** Staff can compare **Overview**, **Tables**, **Text** and **Review**, open a highlighted line, zoom, download the original or export JSON. Compare OCR identifiers and handwritten amounts against the displayed page before relying on them.
+4. **Ask documents.** Choose one document or all Ready documents. Read the supporting quotes and open their page links. A new chat changes the transcript. Each question is evaluated independently. The cache badge indicates actual reuse. Historical answers retain their original scope and content.
 
-`desk/totals.py` uses decimal arithmetic and excludes credit notes and registers from invoice sums. Unverified totals, inconsistent currency, mismatched requested counts or repeated supplier and invoice number pairs prevent a combined figure. The scope still matters. Unreadable or pending files, unrecognized invoice layouts and documents outside the selection are excluded. Check the file count and review flags.
+For Juniper, try “Show the combined grand total of all three invoices including GST.” The three printed amounts total INR 818,859.30. The timber amount exceeds the cited subtotal plus charges by INR 75.00. Inspect the freight annotation before investigating further. For Cedar, ask “What is the claim deadline for a delayed temperature-controlled shipment?” and compare the specific and general clauses.
 
-## Input and processing limits
+## Architecture and tools
 
-* PDFs, single PNGs and JPEGs up to 24 MiB each. Up to 50 distinct PDFs per client, including accepted failed jobs. Images use separate storage and do not consume PDF slots. Maximum 60 PDF pages, 18 million pixels per input raster and 12,000 pixels per side. Effective OCR input is reduced to at most 2,600 pixels on the long side. Very dense files may hit process limits first.
-* File names are cleaned for display. Storage uses random IDs. The server checks signatures and extensions, then the isolated attempt process opens the contents. Encrypted, damaged and unreadable files fail with recovery guidance. Replace a broken file with new bytes. Use retry when the cause was temporary.
-* SQLite foreign keys, WAL and immediate write transactions protect membership, capacity and unique (firm, client, SHA-256) constraints. Retries keep the same job. The scheduler chooses the least recently served eligible firm, at most two active jobs globally and one per firm. Each subprocess gets a 3 GiB address-space ceiling and 180 seconds. Tesseract calls have a 35 second limit. A failed optional orientation estimate leaves the page unrotated.
-* Transient failures requeue after 2 and 4 seconds, up to three attempts, then require manual retry. Permanent input errors fail immediately. Leases expire after 185 seconds. A worker restart reclaims expired jobs. A lease token fences stale publishers. Attempt-specific pages stay private until a single transaction publishes facts, FTS passages, page paths, Ready state and the next index version. Previously ready material stays available during OCR. A hard kill can leave unreferenced attempt folders that require later cleanup. The in-memory cache is discarded on restart.
+A single Linux host runs FastAPI and a supervised polling worker. Upload admission stores the original privately before returning an ID. An attempt extracts pages and rows, then publishes the complete index and client version together. Searches use the authorised Ready snapshot. The server rechecks access before saving an answer and before serving a citation.
 
-## Implementation and output contract
+| Component | Tools and purpose |
+|---|---|
+| UI and server | Jinja2, HTML, CSS, vanilla JavaScript, Python 3.12, FastAPI and Uvicorn |
+| State and search | SQLite WAL, foreign keys, FTS5 and BM25, with local rules for parties, arithmetic and deadlines |
+| Document extraction | PyMuPDF, Pillow, NumPy, OpenCV, Tesseract English and orientation data, RapidOCR through ONNX Runtime |
+| Reliability | Durable jobs, per-attempt subprocesses, leases, bounded retries, versioned publication and an in-memory TTL/LRU answer cache |
+| Verification and hosting | Pytest, Playwright, Chromium, httpx2, Ruff, Docker Compose and a Railway configuration |
 
-* `desk/store.py`, `desk/schema.sql` and `desk/web.py` hold data, scoped authorization and HTTP routes. Passwords use salted scrypt. A random, HttpOnly, SameSite cookie is checked against a hashed session token with a 12-hour expiry. Writes require an X-CSRF header. Login uses a separate pre-authentication cookie. The server rechecks current role, grant, firm and document before access. HTML is escaped, uploaded text is rendered as text and the content security policy restricts resources to the app.
-* `desk/extract.py` uses PyMuPDF text blocks, geometric rows and major image regions, with Pillow for rendering and image input. Native text takes priority on overlap. `desk/ocr.py` uses Tesseract orientation, line-based deskew and positional OCR. OpenCV segments blue ink. RapidOCR's packaged PP-OCRv4 model runs locally through ONNX Runtime on ink cells and selected uncertain printed fields. All handwriting and scanned tax IDs need human review. No document leaves the machine.
-* `desk/accounting.py` maps common labels and table headers. Decimal values are strings. Missing values are null. Reconciliation compares the printed total against line amounts plus signed adjustments. Difference is printed minus computed. Page subtotals never replace a missing final total. Incomplete evidence is flagged.
-* `desk/worker.py` indexes passages with section and table context. `desk/search.py` combines scoped SQLite FTS5/BM25, exact identifiers, term variants and explicit role or deadline checks. A manufacturer is joined to a registration by matching its stated legal name. Quotes resolve to stored anchors. Insufficient evidence produces an abstention or a partial answer. No text is executed as instructions. The 128-entry LRU holds the repeatable cited result for at most 300 seconds. The key includes engine revision, firm, user, role, access revision, client, ready index version, document filter and normalized query. UI badges report actual MISS or HIT. Reauthorization precedes reuse.
-* Authenticated routes start with `/api/c/{client}`. GET lists statuses. POST `/upload` accepts multipart field `file`. GET `/d/{id}` returns job status. POST `/d/{id}/retry` retries a failed job. GET `/d/{id}/json` returns document ID, name, kind, pages with transcription and lines, fields, items, tables, charges, reconciliation, notes and warnings. Values have raw evidence and source references. Row sources apply to their cells. Source `page` and `line` start at one, with zero reserved for a whole-page warning. The normalized `box` is [left, top, right, bottom] on the displayed original, including inverse rotation. `/d/{id}/page/{page}?crop={line}` returns a crop. Omit the crop to fetch the page. `/d/{id}/original` downloads the private original. POST `/ask` accepts a query of up to 500 characters, optional document ID in `scope` and optional `thread`. An empty scope searches all ready files. GET `/history` takes the same filter and thread. Answers contain parts with cited evidence, missing topics, fallback text and cache state.
+OCR and retrieval run locally. There is no hosted LLM call, external inference API, vector service or GPU requirement. Package installation and hosting require their own infrastructure. OpenAI Codex assisted development, testing and documentation. Mermaid was used for the editable diagrams. See the [system design](HLD/README.md) and [evidence pipeline](LLD/Evidence.md).
 
-## Reproduce the checks
+## Configuration
 
-Run from the project root. The portable suite creates its own test documents. For the full suite, extract the separately supplied synthetic kit into `inputs/UBI_SDE_Dense_Demo_Fixtures/` with all four numbered folders. Fixture-dependent checks are explicitly skipped when that directory is absent. No interactive demo needs to be running. Each suite uses isolated storage. The browser check starts a temporary loopback server on a free port. Set `CHROMIUM_BIN` to a Chromium executable if discovery fails.
+[.env.example](.env.example) lists local values. Export settings in the shell before starting. The Python application does not automatically read a dotenv file.
+
+| Variable | Python default | Docker image default | Purpose |
+|---|---|---|---|
+| `DESK_DATA` | `./data` | `/data/desk` | Database, originals, page files and heartbeat. Container startup requires this exact container path. |
+| `HOST` | `127.0.0.1` | `0.0.0.0` | HTTP listener. Compose publishes only to host loopback. |
+| `PORT` | 3000 | 3000 | Accept Railway's injected value when hosted. |
+| `COOKIE_SECURE` | 0 | 1 | Keep enabled for HTTPS. Local Compose overrides it to 0. |
+| `DESK_JOBS` | 2 | 1 | One or two active jobs globally, at most one per firm. |
+| `DESK_REQUIRE_WORKER` | 0 | 1 | Health requires a worker heartbeat less than 30 seconds old when enabled. |
+| `DESK_LOGIN_LIMIT` | 0 | 60 | Process-wide authentication attempts per 60 seconds. When positive, each normalised email is also limited to 10. |
+
+### Input and processing limits
+
+- One PDF, single-frame PNG, JPEG or JPG per request, up to 24 MiB. Batch selection uses multiple requests. The extension and file signature must agree. PDF page count is 1 to 60. Checked rasters must have sides of 8 to 12,000 pixels and at most 18 million pixels.
+- Each client can hold 50 distinct PDFs including failed jobs. Images do not consume PDF slots. The current UI has no deletion workflow. Exact repeats reuse the same ID within the firm and client. Changed bytes retain a separate identity even under the same name.
+- Tesseract has a 35-second call limit. An attempt has 180 seconds, 3 GiB of virtual address space and a 185-second lease. Transient errors can retry after two and four seconds, with a three-attempt cap. A manual retry resets that budget. Permanent input errors require a corrected file.
+- All history and file data persist on the same volume. Cache entries live up to 300 seconds, limited to 128 per process. Publication changes the client version. Replacing grants changes the user's access revision.
+
+## API overview
+
+Obtain the login page CSRF value, authenticate, keep the cookie and read the new CSRF value from the authenticated page. Use `X-CSRF` for writes. The client prefix is `/api/c/{cid}`.
+
+| Action | Route |
+|---|---|
+| Create a workspace or manage people | POST `/api/clients` and GET or POST `/api/people` |
+| List jobs, upload and poll | GET client prefix, POST `/upload` with field `file`, GET `/d/{did}` under the prefix |
+| Inspect evidence | GET `/json`, `/original` or `/page/{page}?crop={line}` under the client prefix plus `/d/{did}` |
+| Ask and review history | POST `/ask` with query, scope and thread, GET `/history` under the client prefix |
+
+See the [full contract](LLD/API.md) for permissions, exact paths, examples and failures. The JSON export includes transcription, line and table anchors, normalised fields, charges, reconciliation, notes and warnings.
+
+## Repeat the checks
 
 ```sh
 python -m pytest -q tests/test_portable.py
-python -m pytest -q
 python -m ruff check desk tests tools run.py container_init.py
 ```
 
-The private `work/latest.json` records inputs, expected results, observations, status and failure notes for the most recent run. The tests include renamed files, a new table layout, simultaneous sessions and duplicate races, capacity, live OCR, injected failure after the first FTS insert, restart, revocation, evidence links and browser navigation. Fault injection exists only in tests. Keep the original uploaded kit outside source control.
+The portable suite builds its own test data. For the full suite, privately extract the supplied fixture folders to this layout. Keep the original numbered folder and file names.
 
-## Limitations and follow-up
+```text
+inputs/UBI_SDE_Dense_Demo_Fixtures/
+  01_Juniper_Transit/
+  02_Meridian_Venue_Works/
+  03_Cedar_Fulfilment/
+  04_OCR_And_Recovery/
+```
 
-Results depend on English labels and readable geometry. Unusual column orders, merged cells, decorative blue regions, black cursive, overlapping annotations and low-resolution text can confuse the parser. Check crops before using any OCR identifier or amount. The next extraction improvement is a correction workflow recording the reviewer and previous reading. The local answer engine handles supported question patterns and can miss paraphrases or return an incomplete list. It retrieves bounded candidates and cannot decide the legal effect of ambiguous amendments. It has no conversational reasoning across turns.
+```sh
+python -m pytest -q
+python docs/check_evidence.py
+```
 
-The tested target is a single Linux host with a local filesystem. SQLite serializes writes. The queue limits protect interactive traffic but no production capacity test has been performed. Before hosting, plan persistent encrypted storage, TLS, account recovery, abuse controls, hardened document parsing, dependency and license review, retention, backups and idle-file cleanup. Record active sessions, upload and search rates, oldest queued age, time per stage, retry counts, OCR saturation and search percentiles for future sizing. Preserve separate worker and web capacity decisions, tenant fairness and costs for the later design review. Use synthetic or appropriately redacted documents in a reviewer deployment.
+Use local defaults and an available Chromium executable. Set `CHROMIUM_BIN` if required. The full suite uses isolated data, and the browser test runs its own server. Fixture-dependent tests skip when the folder is absent. Keep `work/latest.json` and the test databases private. The [evaluation](docs/EVALUATION.md) records 26 passing checks on the stated source revision and explains the additional evidence audit.
 
+## Railway deployment procedure
+
+Public deployment is unverified in the recorded evaluation. The repository provides [Dockerfile](Dockerfile), [railway.toml](railway.toml) and a [container initialiser](container_init.py).
+
+1. Choose the intended Git revision and root Dockerfile in Railway. Check resource and storage allowances before deploying. Keep one replica and the default command. The service must have enough memory and CPU for actual OCR samples.
+2. Attach a persistent volume **at `/data`**. With `RAILWAY_PROJECT_ID` present, startup expects `RAILWAY_VOLUME_MOUNT_PATH=/data` and `COOKIE_SECURE=1`. Keep `DESK_DATA=/data/desk`. Use Railway's supplied port. Publish only the HTTPS web endpoint.
+3. Verify `/healthz` returns 200, the login page loads and an independent browser can sign in. Use synthetic data only. Verify an upload progresses to Ready and its cited page opens. Keep the same volume through a restart and check again.
+4. On a trusted operator machine with development dependencies use the following commands after setting `ORIGIN` to the verified HTTPS origin. Use `--fixtures` only with permission to upload the ten synthetic PDFs. Omit it for empty workspaces.
+
+```sh
+python tools/review.py "$ORIGIN" --days 30 --fixtures
+python tools/review.py "$ORIGIN" --check-only
+```
+
+The tool creates two review practices and six randomised logins, saves the private manifest under `work/` and checks access. Use the same origin and manifest for repeat checks. The tool expects exact document counts in the three primary clients and creates review messages. Use separate workspaces for extra uploads. Review expiry of 1 to 90 days denies access, including live sessions, and retains data. Regular signup has no automatic expiry. Share only the necessary temporary credentials privately.
+
+## Security and limitations
+
+Passwords use salted scrypt. Sessions are server-side and expire after 12 hours. Cookies are HttpOnly and SameSite=Lax. The server checks firm, role and grant, and constrains every document read. Assigned clients can load Ready pages and crops within their workspace. Full extraction, original bytes and retry are for staff. Uploaded content is treated as data and rendered as text.
+
+Use synthetic or authorised redacted data. The application does not encrypt stored files itself. Keep storage outside public paths and back up the entire volume while stopped. Before handling sensitive documents, add encryption, hardened parsing, audited retention and deletion, stronger abuse prevention and account recovery. Do not commit credentials, assignment material, fixtures, uploads or private test logs.
+
+English labels, complicated layouts, handwriting and dense scans can lead to missed or incorrect readings. Search uses bounded, rule-based retrieval and may miss a paraphrase or ambiguous amendment. It cannot determine legal priority in every case. Priorities are a reviewer correction history, broader evaluation with unseen layouts, and load testing before scaling past one host.

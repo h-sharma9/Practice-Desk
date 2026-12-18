@@ -1,0 +1,18 @@
+---
+config: {"theme": "base", "themeVariables": {"fontFamily": "Times New Roman", "fontSize": "19px", "primaryColor": "#edf2f4", "primaryTextColor": "#000000", "primaryBorderColor": "#485960", "lineColor": "#495961", "secondaryColor": "#f8f9f9", "tertiaryColor": "#ffffff", "textColor": "#000000", "edgeLabelBackground": "#ffffff", "actorBkg": "#edf2f4", "actorBorder": "#485960", "actorTextColor": "#000000", "signalColor": "#000000", "signalTextColor": "#000000", "labelTextColor": "#000000", "loopTextColor": "#000000", "labelBoxBkgColor": "#f2f4f5", "noteBkgColor": "#f2f4f5", "noteTextColor": "#000000", "attributeBackgroundColorEven": "#ffffff", "attributeBackgroundColorOdd": "#f3f5f6"}, "flowchart": {"curve": "linear", "nodeSpacing": 32, "rankSpacing": 40, "htmlLabels": true}, "sequence": {"actorFontFamily": "Times New Roman", "messageFontFamily": "Times New Roman", "noteFontFamily": "Times New Roman", "actorFontSize": 19, "messageFontSize": 18, "width": 150, "height": 45, "actorMargin": 46, "mirrorActors": false, "diagramMarginX": 20, "diagramMarginY": 15}, "er": {"fontSize": 18, "entityPadding": 10}}
+---
+flowchart TB
+    A["HTTPS gateway<br/>Authentication and rate limits"] --> B["Stateless web replicas<br/>Resolve firm, user and client"]
+    B -->|Accept| C["Upload service<br/>Validate and reserve quota"]
+    C -->|Originals| D[("Private object storage")]
+    C -->|Job and outbox| E[("PostgreSQL<br/>Grants, job leases and versions")]
+    E --> F["Fair dispatcher<br/>Per-firm budgets and queue age"]
+    F --> G["Text workers"]
+    F --> H["Bounded OCR workers"]
+    G --> I["Stage pages and index<br/>Verify before activation"]
+    H --> I
+    I -->|Page assets| D
+    I -->|Atomic activation| K[("Searchable generation<br/>PostgreSQL full-text index")]
+    B -->|Ask| L["Query service<br/>Scope and version checks"]
+    L --> K
+    L --> N["Bounded cache<br/>Access revision in key"]

@@ -1,0 +1,67 @@
+---
+config: {"theme": "base", "themeVariables": {"fontFamily": "Times New Roman", "fontSize": "19px", "primaryColor": "#edf2f4", "primaryTextColor": "#000000", "primaryBorderColor": "#485960", "lineColor": "#495961", "secondaryColor": "#f8f9f9", "tertiaryColor": "#ffffff", "textColor": "#000000", "edgeLabelBackground": "#ffffff", "actorBkg": "#edf2f4", "actorBorder": "#485960", "actorTextColor": "#000000", "signalColor": "#000000", "signalTextColor": "#000000", "labelTextColor": "#000000", "loopTextColor": "#000000", "labelBoxBkgColor": "#f2f4f5", "noteBkgColor": "#f2f4f5", "noteTextColor": "#000000", "attributeBackgroundColorEven": "#ffffff", "attributeBackgroundColorOdd": "#f3f5f6"}, "flowchart": {"curve": "linear", "nodeSpacing": 32, "rankSpacing": 40, "htmlLabels": true}, "sequence": {"actorFontFamily": "Times New Roman", "messageFontFamily": "Times New Roman", "noteFontFamily": "Times New Roman", "actorFontSize": 19, "messageFontSize": 18, "width": 150, "height": 45, "actorMargin": 46, "mirrorActors": false, "diagramMarginX": 20, "diagramMarginY": 15}, "er": {"fontSize": 18, "entityPadding": 10}}
+---
+erDiagram
+    firms ||--o| review_firms : expires
+    firms ||--o{ users : employs
+    firms ||--o{ clients : owns
+    users ||--o{ sessions : authenticates
+    users ||--o{ grants : receives
+    clients ||--o{ grants : permits
+    users ||--o{ messages : asks
+    clients ||--o{ messages : scopes
+    clients ||--o{ jobs : stores
+    jobs ||..o{ passages : publishes
+    firms {
+        TEXT id PK
+        REAL last_run
+    }
+    review_firms {
+        TEXT firm PK,FK
+        REAL expires
+    }
+    users {
+        TEXT id PK
+        TEXT firm FK
+        TEXT email UK
+        TEXT role
+        INTEGER epoch
+    }
+    clients {
+        TEXT id PK
+        TEXT firm FK
+        INTEGER version
+    }
+    sessions {
+        TEXT token PK
+        TEXT user FK
+        REAL expires
+    }
+    grants {
+        TEXT user PK,FK
+        TEXT client PK,FK
+        TEXT firm FK
+    }
+    messages {
+        INTEGER id PK
+        TEXT firm FK
+        TEXT user FK
+        TEXT client FK
+        TEXT thread
+        TEXT scope
+    }
+    jobs {
+        TEXT id PK
+        TEXT firm FK
+        TEXT client FK
+        TEXT sha
+        TEXT state
+        TEXT lease
+    }
+    passages {
+        TEXT tenant
+        TEXT workspace
+        TEXT document
+        TEXT body
+        TEXT source
+    }

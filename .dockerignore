@@ -1,0 +1,16 @@
+**
+!requirements.txt
+!run.py
+!container_init.py
+!desk/
+desk/**
+!desk/*.py
+!desk/schema.sql
+!desk/templates/
+desk/templates/**
+!desk/templates/*.html
+!desk/static/
+desk/static/**
+!desk/static/*.js
+!desk/static/*.css
+!desk/static/*.svg
